@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trello JSON Viewer</title>
+    <style>
+        :root {
+            --bg1: #0f172a;
+            --bg2: #1e293b;
+            --panel: rgba(255, 255, 255, 0.08);
+            --panel-border: rgba(255, 255, 255, 0.12);
+            --card: rgba(255, 255, 255, 0.92);
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+            --title: #0f172a;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+            --radius: 18px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            background:
+                    radial-gradient(circle at top right, rgba(59,130,246,.18), transparent 30%),
+                    radial-gradient(circle at top left, rgba(168,85,247,.16), transparent 30%),
+                    linear-gradient(135deg, var(--bg1), var(--bg2));
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .page {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .topbar {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(10px);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+
+        .topbar h1 {
+            margin: 0 0 10px;
+            font-size: 28px;
+            font-weight: 800;
+        }
+
+        .topbar p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .controls {
+            margin-top: 18px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .btn {
+            border: 0;
+            border-radius: 12px;
+            padding: 12px 18px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: .2s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            box-shadow: 0 8px 20px rgba(59,130,246,.25);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            opacity: .96;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,.08);
+            color: white;
+            border: 1px solid rgba(255,255,255,.1);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,.12);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-info {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .meta-card {
+            background: rgba(255,255,255,.06);
+            border: 1px solid rgba(255,255,255,.08);
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .meta-card .label {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .meta-card .value {
+            font-size: 16px;
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        .board-wrap {
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .board {
+            display: flex;
+            gap: 18px;
+            align-items: flex-start;
+            min-height: 300px;
+        }
+
+        .list {
+            width: 400px;
+            min-width: 340px;
+            background: rgba(255,255,255,.08);
+            border: 1px solid rgba(255,255,255,.1);
+            border-radius: 18px;
+            backdrop-filter: blur(10px);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .list-header {
+            padding: 16px 16px 12px;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+            background: rgba(255,255,255,.04);
+            position: sticky;
+            top: 0;
+        }
+
+        .list-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .list-count {
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .cards {
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: calc(100vh - 260px);
+            overflow-y: auto;
+        }
+
+        .card {
+            background: var(--card);
+            color: var(--title);
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, .12);
+            border: 1px solid rgba(15,23,42,.06);
+        }
+
+        .card-title {
+            margin: 0 0 10px;
+            font-size: 15px;
+            font-weight: 800;
+            line-height: 1.6;
+            word-break: break-word;
+        }
+
+        .card-desc {
+            font-size: 13px;
+            line-height: 1.8;
+            color: #475569;
+            margin-bottom: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .labels {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 999px;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .pill {
+            font-size: 11px;
+            font-weight: 700;
+            color: #334155;
+            background: #e2e8f0;
+            border-radius: 999px;
+            padding: 6px 10px;
+        }
+
+        .badge-done {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-closed {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .empty,
+        .error {
+            margin-top: 20px;
+            background: rgba(255,255,255,.08);
+            border: 1px solid rgba(255,255,255,.1);
+            border-radius: 18px;
+            padding: 30px;
+            text-align: center;
+            color: var(--muted);
+        }
+
+        .error {
+            color: #fecaca;
+            border-color: rgba(239,68,68,.25);
+            background: rgba(127,29,29,.18);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .search-box {
+            flex: 1;
+            min-width: 220px;
+            max-width: 420px;
+            background: rgba(255,255,255,.08);
+            border: 1px solid rgba(255,255,255,.1);
+            color: white;
+            border-radius: 12px;
+            padding: 12px 14px;
+            outline: none;
+        }
+
+        .search-box::placeholder {
+            color: #cbd5e1;
+        }
+
+        @media (max-width: 768px) {
+            .page {
+                padding: 14px;
+            }
+
+            .list {
+                width: 88vw;
+                min-width: 88vw;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="page">
+    <div class="topbar">
+        <h1 id="boardTitle">Trello JSON Viewer</h1>
+        <p>Select a Trello export JSON file to view lists and cards in a Kanban layout.</p>
+
+        <div class="controls">
+            <label class="btn btn-primary" for="fileInput">Choose JSON File</label>
+            <input id="fileInput" type="file" accept=".json,application/json" />
+            <button id="loadSampleBtn" class="btn btn-secondary" type="button">Paste JSON</button>
+            <input id="searchInput" class="search-box" type="text" placeholder="Search cards..." />
+            <span id="fileInfo" class="file-info">No file selected</span>
+        </div>
+
+        <div id="boardMeta" class="meta hidden"></div>
+    </div>
+
+    <div id="message" class="empty">
+        No file loaded yet.
+    </div>
+
+    <div class="board-wrap">
+        <div id="board" class="board"></div>
+    </div>
+</div>
+
+<script>
+    let originalData = null;
+
+    const fileInput = document.getElementById('fileInput');
+    const boardEl = document.getElementById('board');
+    const boardTitleEl = document.getElementById('boardTitle');
+    const fileInfoEl = document.getElementById('fileInfo');
+    const messageEl = document.getElementById('message');
+    const boardMetaEl = document.getElementById('boardMeta');
+    const searchInput = document.getElementById('searchInput');
+    const loadSampleBtn = document.getElementById('loadSampleBtn');
+
+    const LABEL_COLORS = {
+        green: '#22c55e',
+        yellow: '#eab308',
+        orange: '#f97316',
+        red: '#ef4444',
+        purple: '#a855f7',
+        blue: '#3b82f6',
+        sky: '#0ea5e9',
+        lime: '#84cc16',
+        pink: '#ec4899',
+        black: '#334155',
+        green_dark: '#166534',
+        yellow_dark: '#a16207',
+        orange_dark: '#c2410c',
+        red_dark: '#991b1b',
+        purple_dark: '#6b21a8',
+        blue_dark: '#1d4ed8',
+        sky_dark: '#0369a1',
+        lime_dark: '#4d7c0f',
+        pink_dark: '#be185d',
+        black_dark: '#0f172a',
+        green_light: '#4ade80',
+        yellow_light: '#fde047',
+        orange_light: '#fb923c',
+        red_light: '#f87171',
+        purple_light: '#c084fc',
+        blue_light: '#60a5fa',
+        sky_light: '#38bdf8',
+        lime_light: '#a3e635',
+        pink_light: '#f472b6',
+        black_light: '#64748b'
+    };
+
+    fileInput.addEventListener('change', handleFileSelect);
+    searchInput.addEventListener('input', renderCurrent);
+    loadSampleBtn.addEventListener('click', loadFromPrompt);
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        fileInfoEl.textContent = file.name;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                originalData = data;
+                renderCurrent();
+            } catch (error) {
+                showError('Invalid JSON file.');
+                console.error(error);
+            }
+        };
+        reader.readAsText(file, 'utf-8');
+    }
+
+    function loadFromPrompt() {
+        const text = prompt('Paste JSON here:');
+        if (!text) return;
+
+        try {
+            const data = JSON.parse(text);
+            originalData = data;
+            fileInfoEl.textContent = 'Loaded from pasted JSON';
+            renderCurrent();
+        } catch (error) {
+            showError('The pasted text is not valid JSON.');
+        }
+    }
+
+    function renderCurrent() {
+        if (!originalData) return;
+        renderBoard(originalData, searchInput.value.trim().toLowerCase());
+    }
+
+    function renderBoard(data, searchTerm = '') {
+        try {
+            boardEl.innerHTML = '';
+
+            const lists = Array.isArray(data.lists) ? data.lists : [];
+            const cards = Array.isArray(data.cards) ? data.cards : [];
+            const boardName = data.name || 'Untitled Board';
+
+            boardTitleEl.textContent = boardName;
+            messageEl.classList.add('hidden');
+
+            renderMeta(data, lists, cards);
+
+            if (!lists.length && !cards.length) {
+                showError('Could not find $lists$ and $cards$ in this JSON. The file may be incomplete or use a different structure.');
+                return;
+            }
+
+            const visibleLists = lists
+                .filter(list => !list.closed)
+                .sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+
+            const filteredCards = cards.filter(card => {
+                if (card.closed) return false;
+                if (!searchTerm) return true;
+
+                const haystack = [
+                    card.name || '',
+                    card.desc || '',
+                    ...(Array.isArray(card.labels) ? card.labels.map(l => l.name || l.color || '') : [])
+                ].join(' ').toLowerCase();
+
+                return haystack.includes(searchTerm);
+            });
+
+            visibleLists.forEach(list => {
+                const listCards = filteredCards
+                    .filter(card => card.idList === list.id)
+                    .sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+
+                const listEl = document.createElement('div');
+                listEl.className = 'list';
+
+                listEl.innerHTML = `
+            <div class="list-header">
+              <h3 class="list-title">${escapeHtml(list.name || 'Untitled List')}</h3>
+              <div class="list-count">${listCards.length} card(s)</div>
+            </div>
+            <div class="cards"></div>
+          `;
+
+                const cardsContainer = listEl.querySelector('.cards');
+
+                if (!listCards.length) {
+                    const emptyCard = document.createElement('div');
+                    emptyCard.className = 'card';
+                    emptyCard.innerHTML = `
+              <div class="card-desc" style="margin:0;color:#64748b;">No cards to display</div>
+            `;
+                    cardsContainer.appendChild(emptyCard);
+                } else {
+                    listCards.forEach(card => {
+                        cardsContainer.appendChild(createCardElement(card, data));
+                    });
+                }
+
+                boardEl.appendChild(listEl);
+            });
+
+            if (!visibleLists.length) {
+                showError('No open lists found to display.');
+            }
+        } catch (error) {
+            console.error(error);
+            showError('Error while processing the JSON file.');
+        }
+    }
+
+    function createCardElement(card, data) {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'card';
+
+        const labelsHtml = renderLabels(card.labels || [], data.labelNames || {});
+        const desc = card.desc ? `<div class="card-desc">${escapeHtml(card.desc)}</div>` : '';
+
+        const duePill = card.due
+            ? `<span class="pill ${card.dueComplete ? 'badge-done' : ''}">Due: ${formatDate(card.due)}</span>`
+            : '';
+
+        const closedPill = card.closed
+            ? `<span class="pill badge-closed">Closed</span>`
+            : '';
+
+        const checklistInfo = getChecklistInfo(card, data);
+        const attachmentsCount = Array.isArray(card.attachments) ? card.attachments.length : 0;
+        const membersCount = Array.isArray(card.idMembers) ? card.idMembers.length : 0;
+
+        cardEl.innerHTML = `
+        <h4 class="card-title">${escapeHtml(card.name || 'Untitled Card')}</h4>
+        ${labelsHtml}
+        ${desc}
+        <div class="meta-row">
+          ${card.idShort ? `<span class="pill">#${card.idShort}</span>` : ''}
+          ${membersCount ? `<span class="pill">Members: ${membersCount}</span>` : ''}
+          ${attachmentsCount ? `<span class="pill">Attachments: ${attachmentsCount}</span>` : ''}
+          ${checklistInfo ? `<span class="pill">${escapeHtml(checklistInfo)}</span>` : ''}
+          ${duePill}
+          ${closedPill}
+        </div>
+      `;
+
+        return cardEl;
+    }
+
+    function renderLabels(labels, labelNamesMap) {
+        if (!Array.isArray(labels) || !labels.length) return '';
+
+        const html = labels.map(label => {
+            const colorKey = label.color || 'black_light';
+            const bg = LABEL_COLORS[colorKey] || '#64748b';
+            const text = label.name || labelNamesMap[colorKey] || colorKey;
+            return `<span class="tag" style="background:${bg}">${escapeHtml(text)}</span>`;
+        }).join('');
+
+        return `<div class="labels">${html}</div>`;
+    }
+
+    function getChecklistInfo(card, data) {
+        if (!Array.isArray(card.idChecklists) || !Array.isArray(data.checklists)) return '';
+
+        const related = data.checklists.filter(c => card.idChecklists.includes(c.id));
+        if (!related.length) return '';
+
+        let total = 0;
+        let done = 0;
+
+        related.forEach(ch => {
+            const items = Array.isArray(ch.checkItems) ? ch.checkItems : [];
+            total += items.length;
+            done += items.filter(i => i.state === 'complete').length;
+        });
+
+        if (!total) return '';
+        return `Checklist: ${done}/${total}`;
+    }
+
+    function renderMeta(data, lists, cards) {
+        boardMetaEl.classList.remove('hidden');
+
+        const openCards = cards.filter(c => !c.closed).length;
+        const openLists = lists.filter(l => !l.closed).length;
+
+        boardMetaEl.innerHTML = `
+        <div class="meta-card">
+          <span class="label">Board Name</span>
+          <div class="value">${escapeHtml(data.name || '-')}</div>
+        </div>
+        <div class="meta-card">
+          <span class="label">Open Lists</span>
+          <div class="value">${openLists}</div>
+        </div>
+        <div class="meta-card">
+          <span class="label">Open Cards</span>
+          <div class="value">${openCards}</div>
+        </div>
+        <div class="meta-card">
+          <span class="label">Last Activity</span>
+          <div class="value">${formatDate(data.dateLastActivity)}</div>
+        </div>
+      `;
+    }
+
+    function showError(message) {
+        boardEl.innerHTML = '';
+        boardMetaEl.classList.add('hidden');
+        messageEl.className = 'error';
+        messageEl.textContent = message;
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return '-';
+        const date = new Date(dateString);
+        if (isNaN(date.getTime())) return '-';
+        return new Intl.DateTimeFormat('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: '2-digit'
+        }).format(date);
+    }
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+</script>
+</body>
+</html>
